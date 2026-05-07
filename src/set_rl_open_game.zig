@@ -34,15 +34,15 @@ const Trit = lux.Trit;
 // ============================================================================
 
 const BoxKind = enum(u4) {
-    nature,               // stochastic, no learnable params (Board.deal)
-    decision,             // learnable: obs → action (Strategy.findSet)
-    decision_no_obs,      // learnable: ∅ → param (threshold, switch, depth)
-    dependent_decision,   // learnable: obs-dependent (scan conditioned on groups)
-    forward_function,     // deterministic: no backward (isSet, thirdCard, findAllSets)
-    backward_function,    // deterministic with backward (mobiusCount → reward shaping)
-    add_payoffs,          // terminal reward (Arena.evaluate)
-    discount,             // temporal discounting
-    lens,                 // bidirectional (colorVerifyBest)
+    nature, // stochastic, no learnable params (Board.deal)
+    decision, // learnable: obs → action (Strategy.findSet)
+    decision_no_obs, // learnable: ∅ → param (threshold, switch, depth)
+    dependent_decision, // learnable: obs-dependent (scan conditioned on groups)
+    forward_function, // deterministic: no backward (isSet, thirdCard, findAllSets)
+    backward_function, // deterministic with backward (mobiusCount → reward shaping)
+    add_payoffs, // terminal reward (Arena.evaluate)
+    discount, // temporal discounting
+    lens, // bidirectional (colorVerifyBest)
 };
 
 // ============================================================================
@@ -91,22 +91,22 @@ const ObstructionKind = enum(u4) {
 
 const Obstruction = struct {
     kind: ObstructionKind,
-    box_a: BoxKind,        // first coupled box
-    box_b: BoxKind,        // second coupled box
-    severity: u4,          // 0 = mild (local fix), 15 = fundamental (structural)
+    box_a: BoxKind, // first coupled box
+    box_b: BoxKind, // second coupled box
+    severity: u4, // 0 = mild (local fix), 15 = fundamental (structural)
     composable_around: bool, // can we compose around this obstruction?
 };
 
 const OBSTRUCTION_CATALOGUE = [_]Obstruction{
-    .{ .kind = .scan_group_coupling,       .box_a = .decision,           .box_b = .forward_function,    .severity = 8,  .composable_around = true },
-    .{ .kind = .threshold_search_coupling,  .box_a = .decision_no_obs,   .box_b = .dependent_decision,  .severity = 6,  .composable_around = true },
-    .{ .kind = .depth_search_truncation,    .box_a = .decision_no_obs,   .box_b = .dependent_decision,  .severity = 10, .composable_around = false },
-    .{ .kind = .switch_nonstationarity,     .box_a = .decision_no_obs,   .box_b = .decision,            .severity = 7,  .composable_around = true },
-    .{ .kind = .board_state_markov,         .box_a = .nature,            .box_b = .add_payoffs,          .severity = 12, .composable_around = false },
-    .{ .kind = .mobius_global_context,       .box_a = .backward_function, .box_b = .add_payoffs,          .severity = 9,  .composable_around = false },
-    .{ .kind = .verification_reward_gap,    .box_a = .forward_function,  .box_b = .add_payoffs,          .severity = 4,  .composable_around = true },
-    .{ .kind = .group_information_loss,     .box_a = .forward_function,  .box_b = .dependent_decision,  .severity = 11, .composable_around = false },
-    .{ .kind = .gamut_noncommutativity,     .box_a = .lens,              .box_b = .lens,                .severity = 13, .composable_around = false },
+    .{ .kind = .scan_group_coupling, .box_a = .decision, .box_b = .forward_function, .severity = 8, .composable_around = true },
+    .{ .kind = .threshold_search_coupling, .box_a = .decision_no_obs, .box_b = .dependent_decision, .severity = 6, .composable_around = true },
+    .{ .kind = .depth_search_truncation, .box_a = .decision_no_obs, .box_b = .dependent_decision, .severity = 10, .composable_around = false },
+    .{ .kind = .switch_nonstationarity, .box_a = .decision_no_obs, .box_b = .decision, .severity = 7, .composable_around = true },
+    .{ .kind = .board_state_markov, .box_a = .nature, .box_b = .add_payoffs, .severity = 12, .composable_around = false },
+    .{ .kind = .mobius_global_context, .box_a = .backward_function, .box_b = .add_payoffs, .severity = 9, .composable_around = false },
+    .{ .kind = .verification_reward_gap, .box_a = .forward_function, .box_b = .add_payoffs, .severity = 4, .composable_around = true },
+    .{ .kind = .group_information_loss, .box_a = .forward_function, .box_b = .dependent_decision, .severity = 11, .composable_around = false },
+    .{ .kind = .gamut_noncommutativity, .box_a = .lens, .box_b = .lens, .severity = 13, .composable_around = false },
 };
 
 // ============================================================================
@@ -114,14 +114,14 @@ const OBSTRUCTION_CATALOGUE = [_]Obstruction{
 // ============================================================================
 
 const SetGameScan = struct {
-    decision_boxes: u8 = 4,              // scan_order, threshold, switch, depth
-    dependent_decision_boxes: u8 = 1,    // search conditioned on groups
-    nature_boxes: u8 = 1,                // board dealing
-    forward_function_boxes: u8 = 3,      // grouping, GF(3) verify, thirdCard
-    backward_function_boxes: u8 = 1,     // Möbius reward shaping
-    payoff_boxes: u8 = 1,                // fitness
-    discount_boxes: u8 = 1,              // temporal
-    lens_boxes: u8 = 1,                  // colorVerifyBest
+    decision_boxes: u8 = 4, // scan_order, threshold, switch, depth
+    dependent_decision_boxes: u8 = 1, // search conditioned on groups
+    nature_boxes: u8 = 1, // board dealing
+    forward_function_boxes: u8 = 3, // grouping, GF(3) verify, thirdCard
+    backward_function_boxes: u8 = 1, // Möbius reward shaping
+    payoff_boxes: u8 = 1, // fitness
+    discount_boxes: u8 = 1, // temporal
+    lens_boxes: u8 = 1, // colorVerifyBest
 
     fn strategicBoxes(self: *const SetGameScan) u8 {
         return self.decision_boxes + self.dependent_decision_boxes +
@@ -430,11 +430,11 @@ fn runEpisode(strategy: *Strategy, rng: *Rng, steps: u8) Episode {
 // ============================================================================
 
 const DifficultyLevel = enum(u3) {
-    trivial,      // μ=1: single isolated SET
-    easy,         // μ=3-5: multiple SETs, some overlap
-    medium,       // μ>10: dense SET structure
-    hard,         // 12 cards near cap-set boundary
-    impossible,   // 20 cards, 0 SETs (cap set)
+    trivial, // μ=1: single isolated SET
+    easy, // μ=3-5: multiple SETs, some overlap
+    medium, // μ>10: dense SET structure
+    hard, // 12 cards near cap-set boundary
+    impossible, // 20 cards, 0 SETs (cap set)
 };
 
 fn dealAtDifficulty(rng: *Rng, level: DifficultyLevel) Board {

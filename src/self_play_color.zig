@@ -74,18 +74,18 @@ const Rng = struct {
 const MAX_OPS = 32;
 
 const OpKind = enum(u4) {
-    compose,   // ergodic: neutral wiring
-    filter,    // minus: reduce/select
-    generate,  // plus: create/expand
-    fold,      // minus: collapse structure
-    unfold,    // plus: expand structure
-    map,       // ergodic: shape-preserving transform
-    zip,       // minus: merge two streams
-    split,     // plus: fork one stream
-    rotate,    // ergodic: reindex (golden angle)
-    mirror,    // minus: reflect (Möbius inversion)
-    amplify,   // plus: duplicate with variation
-    identity,  // ergodic: no-op (important for learning to do nothing)
+    compose, // ergodic: neutral wiring
+    filter, // minus: reduce/select
+    generate, // plus: create/expand
+    fold, // minus: collapse structure
+    unfold, // plus: expand structure
+    map, // ergodic: shape-preserving transform
+    zip, // minus: merge two streams
+    split, // plus: fork one stream
+    rotate, // ergodic: reindex (golden angle)
+    mirror, // minus: reflect (Möbius inversion)
+    amplify, // plus: duplicate with variation
+    identity, // ergodic: no-op (important for learning to do nothing)
 };
 
 fn opTrit(op: OpKind) Trit {
@@ -98,8 +98,8 @@ fn opTrit(op: OpKind) Trit {
 
 const Op = struct {
     kind: OpKind,
-    depth_target: u8,  // which curriculum depth this op targets
-    branch_slot: u8,   // which branch in the expression tree
+    depth_target: u8, // which curriculum depth this op targets
+    branch_slot: u8, // which branch in the expression tree
 };
 
 const Strategy = struct {
@@ -238,11 +238,11 @@ fn verifyAllTriads(seq: []const Trit) bool {
 // ============================================================================
 
 const RubricScore = struct {
-    conservation: f32,    // fraction of triads that are 3-MATCH conserved
-    completeness: f32,    // does total trit sum to ergodic? (1.0 = yes)
-    depth_coverage: f32,  // how many distinct depths are targeted
+    conservation: f32, // fraction of triads that are 3-MATCH conserved
+    completeness: f32, // does total trit sum to ergodic? (1.0 = yes)
+    depth_coverage: f32, // how many distinct depths are targeted
     branch_diversity: f32, // how many distinct branch slots used
-    trit_balance: f32,    // distribution evenness across {-1, 0, +1}
+    trit_balance: f32, // distribution evenness across {-1, 0, +1}
     memo_efficiency: f32, // fingerprint uniqueness (strategy isn't redundant)
     geodesic_length: f32, // shorter strategies score higher (Occam)
 
@@ -330,12 +330,12 @@ fn scoreStrategy(strat: *const Strategy) RubricScore {
 
 const CurriculumLevel = struct {
     name: []const u8,
-    min_depth: u8,       // expression tree must be at least this deep
-    min_width: u8,       // at least this many branches
-    require_all_trits: bool,  // must use all 3 trit values
+    min_depth: u8, // expression tree must be at least this deep
+    min_width: u8, // at least this many branches
+    require_all_trits: bool, // must use all 3 trit values
     require_conservation: bool, // ALL triads must be conserved
-    min_ops: u8,         // minimum strategy length
-    max_ops: u8,         // maximum strategy length
+    min_ops: u8, // minimum strategy length
+    max_ops: u8, // maximum strategy length
 };
 
 const CURRICULUM = [_]CurriculumLevel{

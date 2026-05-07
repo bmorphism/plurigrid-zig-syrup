@@ -35,9 +35,9 @@ pub const CANONICAL_SEED: u64 = 1069;
 // ============================================================================
 
 pub const LearningOption = enum(u2) {
-    enzyme_reverse,     // A: continuous HCL params, exact gradient
-    gumbel_softmax,     // B: discrete trit assignment, reparameterized gradient
-    reinforce_osc,      // C: arbitrary policy, reward gradient over OSC
+    enzyme_reverse, // A: continuous HCL params, exact gradient
+    gumbel_softmax, // B: discrete trit assignment, reparameterized gradient
+    reinforce_osc, // C: arbitrary policy, reward gradient over OSC
 };
 
 // ============================================================================
@@ -80,9 +80,9 @@ pub const PipelineState = struct {
     // Forward pass: compute expected color for a given trit and depth
     pub fn expectedColor(self: *const PipelineState, t: Trit, depth: u8) RGB {
         const base_hue = switch (t) {
-            .minus => @as(f32, 240.0),   // blue
+            .minus => @as(f32, 240.0), // blue
             .ergodic => @as(f32, 120.0), // green
-            .plus => @as(f32, 0.0),      // red
+            .plus => @as(f32, 0.0), // red
         };
         const angle_step: f32 = 137.508; // golden angle
         const hue = @mod(base_hue + @as(f32, @floatFromInt(depth)) * angle_step + self.hue_offset, 360.0);

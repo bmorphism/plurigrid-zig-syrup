@@ -148,12 +148,12 @@ pub const CuriosityModule = struct {
         const predicted = self.predictions[backend_idx];
         // XOR distance as prediction error proxy
         const xor = predicted ^ actual_hash;
-        const error = @as(f64, @floatFromInt(@popCount(xor))) / 64.0;
+        const prediction_error = @as(f64, @floatFromInt(@popCount(xor))) / 64.0;
         // Update prediction (simple EMA toward actual)
         self.predictions[backend_idx] = actual_hash;
-        self.total_error += error;
+        self.total_error += prediction_error;
         self.steps += 1;
-        return error * self.curiosity_weight;
+        return prediction_error * self.curiosity_weight;
     }
 
     pub fn meanError(self: *const CuriosityModule) f64 {

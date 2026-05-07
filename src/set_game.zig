@@ -323,9 +323,9 @@ const ScanOrder = enum(u2) { color_first, shape_first, number_first, shade_first
 
 pub const Strategy = struct {
     scan_order: ScanOrder,
-    group_threshold: u4,  // min group size to investigate
-    switch_after: u4,     // switch property focus after N failures
-    depth_limit: u4,      // max pairs to check before switching strategy
+    group_threshold: u4, // min group size to investigate
+    switch_after: u4, // switch property focus after N failures
+    depth_limit: u4, // max pairs to check before switching strategy
     fitness: f32,
 
     pub fn init(rng: *Rng) Strategy {

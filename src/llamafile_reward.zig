@@ -81,7 +81,8 @@ pub const Client = struct {
         defer allocator.free(body);
 
         // Build HTTP request
-        const request = try std.fmt.allocPrint(allocator,
+        const request = try std.fmt.allocPrint(
+            allocator,
             "POST /v1/chat/completions HTTP/1.1\r\n" ++
                 "Host: {s}:{d}\r\n" ++
                 "Content-Type: application/json\r\n" ++
@@ -320,16 +321,16 @@ fn parseFloat(s: []const u8) ?f32 {
 
 pub const CurriculumTask = struct {
     description: []const u8,
-    target_ops: u8,    // number of distinct operations
-    target_depth: u8,  // max nesting depth
+    target_ops: u8, // number of distinct operations
+    target_depth: u8, // max nesting depth
     style_hint: Style,
 
     pub const Style = enum {
-        warm,       // reds, oranges, yellows
-        cool,       // blues, greens, purples
+        warm, // reds, oranges, yellows
+        cool, // blues, greens, purples
         monochrome, // single hue, vary lightness
-        contrast,   // maximize perceptual distance
-        semantic,   // group by meaning
+        contrast, // maximize perceptual distance
+        semantic, // group by meaning
     };
 
     pub fn deinit(self: *CurriculumTask, allocator: std.mem.Allocator) void {
@@ -350,7 +351,8 @@ pub fn generateTask(
     difficulty: u8, // 1-10
 ) ?CurriculumTask {
     var prompt_buf: [256]u8 = undefined;
-    const prompt = std.fmt.bufPrint(&prompt_buf,
+    const prompt = std.fmt.bufPrint(
+        &prompt_buf,
         "Generate a coloring task at difficulty {d}/10. " ++
             "More operations and deeper nesting = harder.",
         .{difficulty},
@@ -397,9 +399,9 @@ fn extractJsonInt(json: []const u8, key: []const u8) ?u8 {
 // ============================================================================
 
 pub const BlendedReward = struct {
-    hardcoded: f32,   // from color_policy.zig RewardComponents.total()
-    llm_critic: f32,  // from scorePalette()
-    llm_weight: f32,  // 0.0 = pure hardcoded, 1.0 = pure LLM
+    hardcoded: f32, // from color_policy.zig RewardComponents.total()
+    llm_critic: f32, // from scorePalette()
+    llm_weight: f32, // 0.0 = pure hardcoded, 1.0 = pure LLM
 
     pub fn total(self: BlendedReward) f32 {
         return self.hardcoded * (1.0 - self.llm_weight) +

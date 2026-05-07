@@ -49,15 +49,19 @@ const Rng = struct {
 
 pub const ColorAction = struct {
     trit: Trit,
-    hue_offset: i8,    // -1, 0, +1 (× golden angle)
-    chroma_scale: f32,  // 0.5 .. 1.5
+    hue_offset: i8, // -1, 0, +1 (× golden angle)
+    chroma_scale: f32, // 0.5 .. 1.5
     lightness_scale: f32, // 0.5 .. 1.5
 
     pub fn fromIndex(idx: usize) ColorAction {
         const trit_idx = idx / 3;
         const hue_idx = idx % 3;
         return .{
-            .trit = switch (trit_idx) { 0 => .minus, 1 => .ergodic, else => .plus },
+            .trit = switch (trit_idx) {
+                0 => .minus,
+                1 => .ergodic,
+                else => .plus,
+            },
             .hue_offset = @as(i8, @intCast(hue_idx)) - 1,
             .chroma_scale = 1.0,
             .lightness_scale = 1.0,
@@ -65,7 +69,11 @@ pub const ColorAction = struct {
     }
 
     pub fn toIndex(self: ColorAction) usize {
-        const t: usize = switch (self.trit) { .minus => 0, .ergodic => 1, .plus => 2 };
+        const t: usize = switch (self.trit) {
+            .minus => 0,
+            .ergodic => 1,
+            .plus => 2,
+        };
         const h: usize = @intCast(@as(i16, self.hue_offset) + 1);
         return t * 3 + h;
     }
@@ -76,9 +84,9 @@ pub const ColorAction = struct {
 // ============================================================================
 
 pub const RewardComponents = struct {
-    harmony: f32,        // CIEDE2000-like perceptual distance to target palette
-    semantic: f32,       // similar ops → similar colors
-    conservation: f32,   // GF(3) trit-sum bonus
+    harmony: f32, // CIEDE2000-like perceptual distance to target palette
+    semantic: f32, // similar ops → similar colors
+    conservation: f32, // GF(3) trit-sum bonus
     distinguishability: f32, // adjacent depths are perceptually distinct
 
     pub fn total(self: RewardComponents) f32 {
@@ -241,9 +249,9 @@ const GOLDEN_ANGLE: f32 = 137.508;
 
 fn tritToRgb(trit: Trit, hue_offset: i8) lux.RGB {
     const base_hue: f32 = switch (trit) {
-        .minus => 240.0,   // blue
+        .minus => 240.0, // blue
         .ergodic => 120.0, // green
-        .plus => 0.0,      // red
+        .plus => 0.0, // red
     };
     const hue = @mod(base_hue + @as(f32, @floatFromInt(hue_offset)) * GOLDEN_ANGLE, 360.0);
     // Simple HSL→RGB (S=0.7, L=0.55)
@@ -255,17 +263,23 @@ fn tritToRgb(trit: Trit, hue_offset: i8) lux.RGB {
     var g1: f32 = 0;
     var b1: f32 = 0;
     if (h_prime < 1) {
-        r1 = c; g1 = x;
+        r1 = c;
+        g1 = x;
     } else if (h_prime < 2) {
-        r1 = x; g1 = c;
+        r1 = x;
+        g1 = c;
     } else if (h_prime < 3) {
-        g1 = c; b1 = x;
+        g1 = c;
+        b1 = x;
     } else if (h_prime < 4) {
-        g1 = x; b1 = c;
+        g1 = x;
+        b1 = c;
     } else if (h_prime < 5) {
-        r1 = x; b1 = c;
+        r1 = x;
+        b1 = c;
     } else {
-        r1 = c; b1 = x;
+        r1 = c;
+        b1 = x;
     }
     return .{
         .r = @intFromFloat(@min(255.0, @max(0.0, (r1 + m) * 255.0))),
@@ -362,7 +376,8 @@ test "update shifts probability" {
 test "rollout accumulates reward" {
     var rollout = Rollout.init();
     rollout.push(.{
-        .op = 0, .depth = 0,
+        .op = 0,
+        .depth = 0,
         .action = ColorAction.fromIndex(0),
         .action_idx = 0,
         .reward = .{ .harmony = 0.5, .semantic = 0.5, .conservation = 0.5, .distinguishability = 0.5 },
@@ -385,13 +400,15 @@ test "trit to RGB produces valid colors" {
 test "rollout to palette conversion" {
     var rollout = Rollout.init();
     rollout.push(.{
-        .op = 0, .depth = 0,
+        .op = 0,
+        .depth = 0,
         .action = ColorAction.fromIndex(0), // minus, hue -1
         .action_idx = 0,
         .reward = .{ .harmony = 1, .semantic = 1, .conservation = 1, .distinguishability = 1 },
     });
     rollout.push(.{
-        .op = 1, .depth = 1,
+        .op = 1,
+        .depth = 1,
         .action = ColorAction.fromIndex(8), // plus, hue +1
         .action_idx = 8,
         .reward = .{ .harmony = 1, .semantic = 1, .conservation = 1, .distinguishability = 1 },
@@ -410,7 +427,8 @@ test "blended reinforce update without server" {
     var pt = PolicyTable.init(4, 8);
     var rollout = Rollout.init();
     rollout.push(.{
-        .op = 0, .depth = 0,
+        .op = 0,
+        .depth = 0,
         .action = ColorAction.fromIndex(0),
         .action_idx = 0,
         .reward = .{ .harmony = 1.0, .semantic = 1.0, .conservation = 1.0, .distinguishability = 1.0 },
@@ -426,7 +444,8 @@ test "reinforce update does not crash" {
     var pt = PolicyTable.init(4, 8);
     var rollout = Rollout.init();
     rollout.push(.{
-        .op = 0, .depth = 0,
+        .op = 0,
+        .depth = 0,
         .action = ColorAction.fromIndex(0),
         .action_idx = 0,
         .reward = .{ .harmony = 1.0, .semantic = 1.0, .conservation = 1.0, .distinguishability = 1.0 },

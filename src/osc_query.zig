@@ -43,42 +43,61 @@ pub const OscColor = struct {
 };
 
 pub const QueryKind = enum(u2) {
-    foreground,  // OSC 10
-    background,  // OSC 11
-    palette,     // OSC 4;N
+    foreground, // OSC 10
+    background, // OSC 11
+    palette, // OSC 4;N
 };
 
 // Format an OSC query escape sequence
 pub fn formatQuery(buf: []u8, kind: QueryKind, palette_idx: ?u8) usize {
     var pos: usize = 0;
-    buf[pos] = 0x1b; pos += 1; // ESC
-    buf[pos] = ']';  pos += 1; // ]
+    buf[pos] = 0x1b;
+    pos += 1; // ESC
+    buf[pos] = ']';
+    pos += 1; // ]
 
     switch (kind) {
         .foreground => {
-            buf[pos] = '1'; pos += 1;
-            buf[pos] = '0'; pos += 1;
+            buf[pos] = '1';
+            pos += 1;
+            buf[pos] = '0';
+            pos += 1;
         },
         .background => {
-            buf[pos] = '1'; pos += 1;
-            buf[pos] = '1'; pos += 1;
+            buf[pos] = '1';
+            pos += 1;
+            buf[pos] = '1';
+            pos += 1;
         },
         .palette => {
-            buf[pos] = '4'; pos += 1;
-            buf[pos] = ';'; pos += 1;
+            buf[pos] = '4';
+            pos += 1;
+            buf[pos] = ';';
+            pos += 1;
             if (palette_idx) |idx| {
-                if (idx >= 100) { buf[pos] = '0' + idx / 100; pos += 1; }
-                if (idx >= 10) { buf[pos] = '0' + (idx / 10) % 10; pos += 1; }
-                buf[pos] = '0' + idx % 10; pos += 1;
+                if (idx >= 100) {
+                    buf[pos] = '0' + idx / 100;
+                    pos += 1;
+                }
+                if (idx >= 10) {
+                    buf[pos] = '0' + (idx / 10) % 10;
+                    pos += 1;
+                }
+                buf[pos] = '0' + idx % 10;
+                pos += 1;
             }
         },
     }
 
-    buf[pos] = ';'; pos += 1;
-    buf[pos] = '?'; pos += 1;
+    buf[pos] = ';';
+    pos += 1;
+    buf[pos] = '?';
+    pos += 1;
     // ST (String Terminator)
-    buf[pos] = 0x1b; pos += 1;
-    buf[pos] = '\\';  pos += 1;
+    buf[pos] = 0x1b;
+    pos += 1;
+    buf[pos] = '\\';
+    pos += 1;
     return pos;
 }
 
@@ -98,7 +117,10 @@ pub fn parseResponse(data: []const u8) ?OscColor {
     // Find end (ESC or BEL)
     var end: usize = after_slash2.len;
     for (after_slash2, 0..) |c, i| {
-        if (c == 0x1b or c == 0x07) { end = i; break; }
+        if (c == 0x1b or c == 0x07) {
+            end = i;
+            break;
+        }
     }
 
     const r_str = rest[0..slash1];
@@ -132,40 +154,51 @@ fn parseHex16(s: []const u8) ?u16 {
 
 // OSC 1069 protocol extension
 pub const Osc1069Action = enum(u3) {
-    query,    // ?   — terminal reports seed 1069 color
+    query, // ?   — terminal reports seed 1069 color
     assert_eq, // =   — verify terminal matches expected
     gradient, // ∇   — request observed-expected delta
-    policy,   // π   — send policy params for evaluation
+    policy, // π   — send policy params for evaluation
 };
 
 pub fn formatOsc1069(buf: []u8, action: Osc1069Action, payload: []const u8) usize {
     var pos: usize = 0;
-    buf[pos] = 0x1b; pos += 1;
-    buf[pos] = ']';  pos += 1;
+    buf[pos] = 0x1b;
+    pos += 1;
+    buf[pos] = ']';
+    pos += 1;
     // "1069"
-    buf[pos] = '1'; pos += 1;
-    buf[pos] = '0'; pos += 1;
-    buf[pos] = '6'; pos += 1;
-    buf[pos] = '9'; pos += 1;
-    buf[pos] = ';'; pos += 1;
+    buf[pos] = '1';
+    pos += 1;
+    buf[pos] = '0';
+    pos += 1;
+    buf[pos] = '6';
+    pos += 1;
+    buf[pos] = '9';
+    pos += 1;
+    buf[pos] = ';';
+    pos += 1;
 
     const action_char: u8 = switch (action) {
         .query => '?',
         .assert_eq => '=',
         .gradient => 0xe2, // simplified; real impl uses UTF-8 ∇
-        .policy => 0xcf,   // simplified; real impl uses UTF-8 π
+        .policy => 0xcf, // simplified; real impl uses UTF-8 π
     };
-    buf[pos] = action_char; pos += 1;
+    buf[pos] = action_char;
+    pos += 1;
 
     if (payload.len > 0) {
-        buf[pos] = ';'; pos += 1;
+        buf[pos] = ';';
+        pos += 1;
         const copy_len = @min(payload.len, buf.len - pos - 2);
         @memcpy(buf[pos..][0..copy_len], payload[0..copy_len]);
         pos += copy_len;
     }
 
-    buf[pos] = 0x1b; pos += 1;
-    buf[pos] = '\\';  pos += 1;
+    buf[pos] = 0x1b;
+    pos += 1;
+    buf[pos] = '\\';
+    pos += 1;
     return pos;
 }
 
