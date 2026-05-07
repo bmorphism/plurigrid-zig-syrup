@@ -351,6 +351,49 @@ pub const Parser = struct {
                         const path = path_tok.text[1 .. path_tok.text.len - 1];
                         return .{ .use = path };
                     },
+                    .kw_process => {
+                        self.advance();
+                        var steps = std.ArrayListUnmanaged(Expr).empty;
+                        defer steps.deinit(self.allocator);
+                        while (true) {
+                            const next = self.peek() orelse return ParseError.UnexpectedEof;
+                            if (next.kind == .rparen) break;
+                            const step = try self.parseExpr();
+                            try steps.append(self.allocator, step);
+                        }
+                        _ = try self.expect(.rparen);
+                        return .{ .process = try self.allocator.dupe(Expr, steps.items) };
+                    },
+                    .kw_macro => {
+                        self.advance();
+                        // (macro (name P1 P2 ...) body...)
+                        _ = try self.expect(.lparen);
+                        const name_tok = try self.expect(.symbol);
+                        var params = std.ArrayListUnmanaged([]const u8).empty;
+                        defer params.deinit(self.allocator);
+                        while (true) {
+                            const p = self.peek() orelse return ParseError.UnexpectedEof;
+                            if (p.kind == .rparen) break;
+                            if (p.kind != .variable) return ParseError.UnexpectedToken;
+                            self.advance();
+                            try params.append(self.allocator, p.text);
+                        }
+                        _ = try self.expect(.rparen);
+                        var body = std.ArrayListUnmanaged(Expr).empty;
+                        defer body.deinit(self.allocator);
+                        while (true) {
+                            const b = self.peek() orelse return ParseError.UnexpectedEof;
+                            if (b.kind == .rparen) break;
+                            const expr = try self.parseExpr();
+                            try body.append(self.allocator, expr);
+                        }
+                        _ = try self.expect(.rparen);
+                        return .{ .macro_def = .{
+                            .name = name_tok.text,
+                            .params = try self.allocator.dupe([]const u8, params.items),
+                            .body = try self.allocator.dupe(Expr, body.items),
+                        } };
+                    },
                     .eq_eq => {
                         self.advance();
                         const left = try self.parseExpr();
@@ -399,6 +442,48 @@ pub const Parser = struct {
                 // Single star
                 const star = try self.parseStar();
                 return .{ .star = star };
+            },
+            .langle => {
+                // Stack notation: <f a b c> → (f (a (b c)))
+                self.advance();
+                var elems = std.ArrayListUnmanaged(Term).empty;
+                defer elems.deinit(self.allocator);
+                while (true) {
+                    const next = self.peek() orelse return ParseError.UnexpectedEof;
+                    if (next.kind == .rangle) break;
+                    const term = try self.parseTerm();
+                    try elems.append(self.allocator, term);
+                }
+                _ = try self.expect(.rangle);
+                if (elems.items.len == 0) return ParseError.UnexpectedToken;
+                if (elems.items.len == 1) return .{ .raw = elems.items[0] };
+                // Right-fold: <f a b c> → f(a(b(c)))
+                var result = elems.items[elems.items.len - 1];
+                var i: usize = elems.items.len - 1;
+                while (i > 0) {
+                    i -= 1;
+                    const outer = elems.items[i];
+                    switch (outer) {
+                        .function => |f| {
+                            const args = try self.allocator.alloc(Term, 1);
+                            args[0] = result;
+                            result = .{ .function = .{
+                                .id = f.id,
+                                .args = args,
+                            } };
+                        },
+                        .variable => {
+                            // Variables in stack position: wrap as function application
+                            const args = try self.allocator.alloc(Term, 1);
+                            args[0] = result;
+                            result = .{ .function = .{
+                                .id = .{ .polarity = .null, .name = outer.variable.name },
+                                .args = args,
+                            } };
+                        },
+                    }
+                }
+                return .{ .raw = result };
             },
             .variable, .symbol, .kw_ok, .number => {
                 // Raw term

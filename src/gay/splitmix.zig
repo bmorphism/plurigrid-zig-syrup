@@ -25,6 +25,17 @@ pub fn splitmix64(input: u64) u64 {
     return x ^ (x >> 31);
 }
 
+/// Derive a valid gamma (odd, high-complexity) from a raw state.
+/// Ensures >= 24 bit transitions for statistical quality.
+/// Matches SplittableRandoms.jl / Java SplittableRandom / ghostel sessions.
+pub fn mixGamma(z: u64) u64 {
+    var g = splitmix64(z) | 1; // must be odd
+    if (@popCount(g ^ (g >> 1)) < 24) {
+        g ^= 0xaaaaaaaaaaaaaaaa;
+    }
+    return g;
+}
+
 // ============================================================================
 // Color type
 // ============================================================================
@@ -84,21 +95,44 @@ pub const Color = struct {
 pub const GayRng = struct {
     root_seed: u64,
     state: u64,
+    gamma: u64,
     invocation: u64,
 
+    /// Create RNG with default gamma (GOLDEN). Genesis chain compatible.
     pub fn init(seed: u64) GayRng {
         return .{
             .root_seed = seed,
             .state = splitmix64(seed),
+            .gamma = GOLDEN,
             .invocation = 0,
         };
     }
 
-    /// Split: advance state and return the new value
+    /// Create RNG with explicit gamma (for split children).
+    pub fn initWithGamma(seed: u64, gamma: u64) GayRng {
+        return .{
+            .root_seed = seed,
+            .state = splitmix64(seed),
+            .gamma = gamma,
+            .invocation = 0,
+        };
+    }
+
+    /// Advance state using this RNG's gamma and return mixed value.
     pub fn split(self: *GayRng) u64 {
-        self.state = splitmix64(self.state);
+        self.state +%= self.gamma;
         self.invocation += 1;
-        return self.state;
+        return splitmix64(self.state);
+    }
+
+    /// Split into a new independent RNG with its own gamma.
+    /// Matches Java SplittableRandom.split() / ghostel session1.
+    pub fn splitRng(self: *GayRng) GayRng {
+        const s = self.state +% self.gamma;
+        const g = s +% self.gamma;
+        self.state = g;
+        self.invocation += 1;
+        return GayRng.initWithGamma(splitmix64(s), mixGamma(g));
     }
 
     /// Generate next color from current state
@@ -211,18 +245,18 @@ pub const GenesisColor = struct {
 };
 
 pub const GENESIS_COLORS = [12]GenesisColor{
-    .{ .index = 1, .hex = "#3EEA93".*, .trit = 0 },
-    .{ .index = 2, .hex = "#5435E4".*, .trit = -1 },
-    .{ .index = 3, .hex = "#69F034".*, .trit = 0 },
-    .{ .index = 4, .hex = "#1443D8".*, .trit = -1 },
-    .{ .index = 5, .hex = "#74F641".*, .trit = 0 },
-    .{ .index = 6, .hex = "#5E7E0A".*, .trit = 0 },
-    .{ .index = 7, .hex = "#3A25AB".*, .trit = -1 },
-    .{ .index = 8, .hex = "#D7CAA1".*, .trit = 1 },
-    .{ .index = 9, .hex = "#23D79A".*, .trit = 0 },
-    .{ .index = 10, .hex = "#1CF5E4".*, .trit = 1 },
-    .{ .index = 11, .hex = "#FE8F8D".*, .trit = 1 },
-    .{ .index = 12, .hex = "#04F171".*, .trit = 0 },
+    .{ .index = 1, .hex = "#32FBB2".*, .trit = 0 },
+    .{ .index = 2, .hex = "#6359A1".*, .trit = -1 },
+    .{ .index = 3, .hex = "#5A5917".*, .trit = 0 },
+    .{ .index = 4, .hex = "#632BBD".*, .trit = -1 },
+    .{ .index = 5, .hex = "#DDC70F".*, .trit = 0 },
+    .{ .index = 6, .hex = "#6B442B".*, .trit = 0 },
+    .{ .index = 7, .hex = "#8A671E".*, .trit = -1 },
+    .{ .index = 8, .hex = "#F64398".*, .trit = 1 },
+    .{ .index = 9, .hex = "#E8FD92".*, .trit = 0 },
+    .{ .index = 10, .hex = "#640268".*, .trit = 1 },
+    .{ .index = 11, .hex = "#C87CD6".*, .trit = 1 },
+    .{ .index = 12, .hex = "#080E9A".*, .trit = 0 },
 };
 
 /// Verify that seed=1069 produces the canonical genesis chain
@@ -332,7 +366,7 @@ test "genesis GF(3) conservation" {
     for (&GENESIS_COLORS) |gc| {
         trit_sum += @as(i32, gc.trit);
     }
-    // Sum: 0-1+0-1+0+0-1+1+0+1+1+0 = 0  => GF(3) balanced
+    // Sum: 0-1+0-1+0+0-1+1+0+1+1+0 = 0 => GF(3) balanced
     try std.testing.expectEqual(@as(i32, 0), @mod(trit_sum, 3));
 }
 
@@ -340,7 +374,7 @@ test "genesis first color hex" {
     var rng = GayRng.init(GAY_SEED);
     const c = rng.nextColor();
     const hex = c.toHex();
-    try std.testing.expectEqualSlices(u8, "#3EEA93", &hex);
+    try std.testing.expectEqualSlices(u8, "#32FBB2", &hex);
 }
 
 test "colorAt deterministic" {
@@ -395,5 +429,51 @@ test "nextColors fills buffer" {
     rng.nextColors(5, &buf);
     // First should match genesis color 1
     const hex = buf[0].toHex();
-    try std.testing.expectEqualSlices(u8, "#3EEA93", &hex);
+    try std.testing.expectEqualSlices(u8, "#32FBB2", &hex);
+}
+
+test "mixGamma produces odd values" {
+    var i: u64 = 0;
+    while (i < 100) : (i += 1) {
+        const g = mixGamma(i);
+        try std.testing.expect(g & 1 == 1); // must be odd
+    }
+}
+
+test "mixGamma sufficient bit complexity" {
+    var i: u64 = 0;
+    while (i < 100) : (i += 1) {
+        const g = mixGamma(i);
+        try std.testing.expect(@popCount(g ^ (g >> 1)) >= 24);
+    }
+}
+
+test "splitRng produces independent streams" {
+    var parent = GayRng.init(GAY_SEED);
+    const child1 = parent.splitRng();
+    const child2 = parent.splitRng();
+    // Children should have different gammas
+    try std.testing.expect(child1.gamma != child2.gamma);
+    // Children should have different states
+    try std.testing.expect(child1.state != child2.state);
+}
+
+test "splitRng children deterministic" {
+    var p1 = GayRng.init(GAY_SEED);
+    var p2 = GayRng.init(GAY_SEED);
+    const c1 = p1.splitRng();
+    const c2 = p2.splitRng();
+    try std.testing.expectEqual(c1.state, c2.state);
+    try std.testing.expectEqual(c1.gamma, c2.gamma);
+}
+
+test "default gamma is GOLDEN" {
+    const rng = GayRng.init(42);
+    try std.testing.expectEqual(rng.gamma, GOLDEN);
+}
+
+test "initWithGamma preserves gamma" {
+    const custom_gamma: u64 = 0xDEADBEEF00000001;
+    const rng = GayRng.initWithGamma(42, custom_gamma);
+    try std.testing.expectEqual(rng.gamma, custom_gamma);
 }

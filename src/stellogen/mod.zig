@@ -28,6 +28,9 @@ pub const parser = @import("parser.zig");
 pub const unify = @import("unify.zig");
 pub const executor = @import("executor.zig");
 pub const codegen = @import("codegen.zig");
+pub const eval = @import("eval.zig");
+pub const goi_trace = @import("goi_trace.zig");
+pub const device_theme = @import("device_theme.zig");
 
 // Re-exports
 pub const Term = ast.Term;
@@ -48,6 +51,22 @@ pub const UnifyError = unify.UnifyError;
 
 pub const WasmBuilder = codegen.WasmBuilder;
 pub const Compiler = codegen.Compiler;
+
+pub const GoIPhase = goi_trace.Phase;
+pub const TraceEvent = goi_trace.TraceEvent;
+pub const StatusLine = goi_trace.StatusLine;
+pub const executeTraced = goi_trace.executeTraced;
+
+pub const DeviceSeed = device_theme.DeviceSeed;
+pub const PhaseTheme = device_theme.PhaseTheme;
+pub const ToposDiff = device_theme.ToposDiff;
+pub const ThemedStatusLine = device_theme.ThemedStatusLine;
+
+pub const EvalContext = eval.EvalContext;
+pub const EvalError = eval.EvalError;
+pub const MacroEntry = eval.MacroEntry;
+pub const executeProcess = eval.executeProcess;
+pub const evalProgram = eval.evalProgram;
 
 /// Compile Stellogen source to WASM binary
 pub fn compile(allocator: std.mem.Allocator, source: []const u8) ![]const u8 {

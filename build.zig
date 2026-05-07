@@ -2029,6 +2029,39 @@ pub fn build(b: *std.Build) void {
     vat_replay_mod.addImport("vat", vat_mod);
     vat_replay_mod.addImport("cap", cap_mod);
 
+    // Spritely Goblins canonical examples: greeter, mint/purse, escrow
+    const greeter_mod = b.addModule("greeter", .{
+        .root_source_file = b.path("src/greeter.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    greeter_mod.addImport("cap", cap_mod);
+    greeter_mod.addImport("vat", vat_mod);
+
+    const mint_mod = b.addModule("mint", .{
+        .root_source_file = b.path("src/mint.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    mint_mod.addImport("cap", cap_mod);
+    mint_mod.addImport("vat", vat_mod);
+
+    const escrow_mod = b.addModule("escrow", .{
+        .root_source_file = b.path("src/escrow.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    escrow_mod.addImport("cap", cap_mod);
+    escrow_mod.addImport("vat", vat_mod);
+    escrow_mod.addImport("mint", mint_mod);
+
+    const greeter_tests = b.addTest(.{ .root_module = greeter_mod });
+    const run_greeter_tests = b.addRunArtifact(greeter_tests);
+    const mint_tests = b.addTest(.{ .root_module = mint_mod });
+    const run_mint_tests = b.addRunArtifact(mint_tests);
+    const escrow_tests = b.addTest(.{ .root_module = escrow_mod });
+    const run_escrow_tests = b.addRunArtifact(escrow_tests);
+
     const cap_tests = b.addTest(.{ .root_module = cap_mod });
     const run_cap_tests = b.addRunArtifact(cap_tests);
     const vat_tests = b.addTest(.{ .root_module = vat_mod });
@@ -2210,6 +2243,17 @@ pub fn build(b: *std.Build) void {
     });
     ocapn_transport_mod.addImport("syrup", syrup_mod);
     ocapn_transport_mod.addImport("compat", compat_mod);
+    const ocapn_transport_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/ocapn_transport.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ocapn_transport_test_mod.addImport("syrup", syrup_mod);
+    ocapn_transport_test_mod.addImport("compat", compat_mod);
+    const ocapn_transport_tests = b.addTest(.{ .root_module = ocapn_transport_test_mod });
+    const run_ocapn_transport_tests = b.addRunArtifact(ocapn_transport_tests);
+    const ocapn_transport_test_step = b.step("test-ocapn-transport", "Run unframed streaming OCapN transport tests");
+    ocapn_transport_test_step.dependOn(&run_ocapn_transport_tests.step);
     const ocapn_bootstrap_mod = b.addModule("ocapn_bootstrap", .{
         .root_source_file = b.path("src/ocapn_bootstrap.zig"),
         .target = target,
@@ -2222,6 +2266,22 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     wire_desc_mod.addImport("syrup", syrup_mod);
+    const cap_ref_mod = b.addModule("cap_ref", .{
+        .root_source_file = b.path("src/cap_ref.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    cap_ref_mod.addImport("syrup", syrup_mod);
+    const cap_ref_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/cap_ref.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    cap_ref_test_mod.addImport("syrup", syrup_mod);
+    const cap_ref_tests = b.addTest(.{ .root_module = cap_ref_test_mod });
+    const run_cap_ref_tests = b.addRunArtifact(cap_ref_tests);
+    const cap_ref_test_step = b.step("test-cap-ref", "Run cross-stack cap-ref schema tests");
+    cap_ref_test_step.dependOn(&run_cap_ref_tests.step);
     const ocapn_handoff_mod = b.addModule("ocapn_handoff", .{
         .root_source_file = b.path("src/ocapn_handoff.zig"),
         .target = target,
@@ -2286,7 +2346,7 @@ pub fn build(b: *std.Build) void {
     stranded_step.dependOn(&stranded_check_obj.step);
 
     // Attempt: also build tests from the same module. Added to its own step
-    // (not default) so if addTest still chokes on 0.16-dev.3070's target
+    // (not default) so if addTest still chokes on final 0.16.0's target
     // handling we don't gate the compile-check.
     const stranded_tests = b.addTest(.{ .root_module = stranded_check_mod });
     const run_stranded_tests = b.addRunArtifact(stranded_tests);
@@ -2306,6 +2366,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_cap_tests.step);
     test_step.dependOn(&run_vat_tests.step);
     test_step.dependOn(&run_vat_replay_tests.step);
+    test_step.dependOn(&run_greeter_tests.step);
+    test_step.dependOn(&run_mint_tests.step);
+    test_step.dependOn(&run_escrow_tests.step);
     test_step.dependOn(&run_membrane_tests.step);
     test_step.dependOn(&run_cross_vat_membrane_tests.step);
     test_step.dependOn(&run_sealer_tests.step);
@@ -2422,6 +2485,93 @@ pub fn build(b: *std.Build) void {
     const message_frame_tests = b.addTest(.{ .root_module = message_frame_test_mod });
     const run_message_frame_tests = b.addRunArtifact(message_frame_tests);
     test_step.dependOn(&run_message_frame_tests.step);
+
+    // Datagram trit/flick envelope — lossy renderer pressure over Syrup bytes.
+    const datagram_trit_flick_mod = b.addModule("datagram_trit_flick", .{
+        .root_source_file = b.path("src/datagram_trit_flick.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    datagram_trit_flick_mod.addImport("syrup", syrup_mod);
+    const datagram_trit_flick_tests = b.addTest(.{ .root_module = datagram_trit_flick_mod });
+    const run_datagram_trit_flick_tests = b.addRunArtifact(datagram_trit_flick_tests);
+    const datagram_trit_flick_test_step = b.step("test-datagram-trit-flick", "Run datagram trit/flick Syrup envelope tests");
+    datagram_trit_flick_test_step.dependOn(&run_datagram_trit_flick_tests.step);
+    test_step.dependOn(&run_datagram_trit_flick_tests.step);
+
+    // Renderer placement — tree-diffused tiles across terminal/GPU/browser/agent context.
+    const renderer_placement_mod = b.addModule("renderer_placement", .{
+        .root_source_file = b.path("src/renderer_placement.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    renderer_placement_mod.addImport("syrup", syrup_mod);
+    renderer_placement_mod.addImport("datagram_trit_flick", datagram_trit_flick_mod);
+    const renderer_placement_tests = b.addTest(.{ .root_module = renderer_placement_mod });
+    const run_renderer_placement_tests = b.addRunArtifact(renderer_placement_tests);
+    const renderer_placement_test_step = b.step("test-renderer-placement", "Run renderer placement tree-diffusion tests");
+    renderer_placement_test_step.dependOn(&run_renderer_placement_tests.step);
+    test_step.dependOn(&run_renderer_placement_tests.step);
+
+    // Wire actor bridge — Syrup serialization for actor messages (OCapN CapTP)
+    const wire_actor_bridge_mod = b.addModule("wire_actor_bridge", .{
+        .root_source_file = b.path("src/wire_actor_bridge.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const wire_actor_bridge_tests = b.addTest(.{ .root_module = wire_actor_bridge_mod });
+    const run_wire_actor_bridge_tests = b.addRunArtifact(wire_actor_bridge_tests);
+    test_step.dependOn(&run_wire_actor_bridge_tests.step);
+
+    // Network membrane — network-spanning cross-vat relay via wire_actor_bridge
+    const network_membrane_mod = b.addModule("network_membrane", .{
+        .root_source_file = b.path("src/network_membrane.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const network_membrane_tests = b.addTest(.{ .root_module = network_membrane_mod });
+    const run_network_membrane_tests = b.addRunArtifact(network_membrane_tests);
+    test_step.dependOn(&run_network_membrane_tests.step);
+
+    // Color vat — actors addressed by deterministic color, not numeric index
+    const color_vat_mod = b.addModule("color_vat", .{
+        .root_source_file = b.path("src/color_vat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const color_vat_tests = b.addTest(.{ .root_module = color_vat_mod });
+    const run_color_vat_tests = b.addRunArtifact(color_vat_tests);
+    test_step.dependOn(&run_color_vat_tests.step);
+
+    // Crossmodal bridge — color/sound/numeric translation at membrane boundary
+    const crossmodal_bridge_mod = b.addModule("crossmodal_bridge", .{
+        .root_source_file = b.path("src/crossmodal_bridge.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const crossmodal_bridge_tests = b.addTest(.{ .root_module = crossmodal_bridge_mod });
+    const run_crossmodal_bridge_tests = b.addRunArtifact(crossmodal_bridge_tests);
+    test_step.dependOn(&run_crossmodal_bridge_tests.step);
+
+    // Sound vat — actors addressed by deterministic frequency, not numeric index
+    const sound_vat_mod = b.addModule("sound_vat", .{
+        .root_source_file = b.path("src/sound_vat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const sound_vat_tests = b.addTest(.{ .root_module = sound_vat_mod });
+    const run_sound_vat_tests = b.addRunArtifact(sound_vat_tests);
+    test_step.dependOn(&run_sound_vat_tests.step);
+
+    // Modality integration test — end-to-end ColorVat→Bridge→Membrane→wire
+    const modality_integration_mod = b.addModule("modality_integration_test", .{
+        .root_source_file = b.path("src/modality_integration_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const modality_integration_tests = b.addTest(.{ .root_module = modality_integration_mod });
+    const run_modality_integration_tests = b.addRunArtifact(modality_integration_tests);
+    test_step.dependOn(&run_modality_integration_tests.step);
 
     // WebSocket Framing module (Ghostty-Emacs protocol) + tests
     const websocket_framing_mod = b.addModule("websocket_framing", .{
@@ -2588,9 +2738,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     tcp_transport_test_mod.addImport("message_frame", message_frame_mod);
+    tcp_transport_test_mod.addImport("compat", compat_mod);
     const tcp_transport_tests = b.addTest(.{ .root_module = tcp_transport_test_mod });
     const run_tcp_transport_tests = b.addRunArtifact(tcp_transport_tests);
-    _ = run_tcp_transport_tests;
+    const tcp_transport_test_step = b.step("test-tcp-transport", "Run 4-byte big-endian framed TCP transport tests");
+    tcp_transport_test_step.dependOn(&run_tcp_transport_tests.step);
     // GATED zig-0.16: test_step.dependOn(&run_tcp_transport_tests.step); // src/tcp_transport.zig
 
     // Wire goblins_ffi module dependencies (must come after all deps are defined)
@@ -2793,12 +2945,20 @@ pub fn build(b: *std.Build) void {
     // Stellogen Compiler (wasm32-standalone target)
     // ========================================
 
+    // Gay SplitMix64 module (shared dependency for stellogen/device_theme etc.)
+    const gay_splitmix_mod = b.addModule("gay_splitmix", .{
+        .root_source_file = b.path("src/gay/splitmix.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     // Stellogen module (native target for CLI/tests)
     const stellogen_mod = b.addModule("stellogen", .{
         .root_source_file = b.path("src/stellogen/mod.zig"),
         .target = target,
         .optimize = optimize,
     });
+    stellogen_mod.addImport("gay_splitmix", gay_splitmix_mod);
 
     // Wire stellogen into ghostty_ix (defined earlier, stellogen_mod now available)
     ghostty_ix_mod.addImport("stellogen", stellogen_mod);
@@ -2810,6 +2970,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    stellogen_test_mod.addImport("gay_splitmix", gay_splitmix_mod);
     const stellogen_tests = b.addTest(.{ .root_module = stellogen_test_mod });
     const run_stellogen_tests = b.addRunArtifact(stellogen_tests);
     _ = run_stellogen_tests;
@@ -2868,6 +3029,37 @@ pub fn build(b: *std.Build) void {
     const run_stellogen_executor_tests = b.addRunArtifact(stellogen_executor_tests);
     _ = run_stellogen_executor_tests;
     // GATED zig-0.16: test_step.dependOn(&run_stellogen_executor_tests.step); // src/stellogen/executor.zig
+
+    // Stellogen GoI Trace tests
+    const stellogen_goi_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/stellogen/goi_trace.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const stellogen_goi_tests = b.addTest(.{ .root_module = stellogen_goi_test_mod });
+    const run_stellogen_goi_tests = b.addRunArtifact(stellogen_goi_tests);
+    test_step.dependOn(&run_stellogen_goi_tests.step);
+
+    // Stellogen Device Theme tests
+    const stellogen_device_theme_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/stellogen/device_theme.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    stellogen_device_theme_test_mod.addImport("gay_splitmix", gay_splitmix_mod);
+    const stellogen_device_theme_tests = b.addTest(.{ .root_module = stellogen_device_theme_test_mod });
+    const run_stellogen_device_theme_tests = b.addRunArtifact(stellogen_device_theme_tests);
+    test_step.dependOn(&run_stellogen_device_theme_tests.step);
+
+    // Stellogen Eval tests
+    const stellogen_eval_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/stellogen/eval.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const stellogen_eval_tests = b.addTest(.{ .root_module = stellogen_eval_test_mod });
+    const run_stellogen_eval_tests = b.addRunArtifact(stellogen_eval_tests);
+    test_step.dependOn(&run_stellogen_eval_tests.step);
 
     // Stellogen Codegen tests
     const stellogen_codegen_test_mod = b.createModule(.{
@@ -3099,6 +3291,61 @@ pub fn build(b: *std.Build) void {
     const test_bci_step = b.step("test-bci", "Run universal BCI receiver tests");
     test_bci_step.dependOn(&run_bci_receiver_tests.step);
 
+    const bci_event_mod = b.addModule("bci_event", .{
+        .root_source_file = b.path("src/bci_event.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const bci_event_tests = b.addTest(.{ .root_module = bci_event_mod });
+    const run_bci_event_tests = b.addRunArtifact(bci_event_tests);
+    test_step.dependOn(&run_bci_event_tests.step);
+    test_bci_step.dependOn(&run_bci_event_tests.step);
+
+    const test_bci_event_step = b.step("test-bci-event", "Run transport-neutral BCI event schema tests");
+    test_bci_event_step.dependOn(&run_bci_event_tests.step);
+
+    const cyton_bci_event_mod = b.addModule("cyton_bci_event", .{
+        .root_source_file = b.path("src/cyton_bci_event.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    cyton_bci_event_mod.addImport("cyton_parser", cyton_parser_mod);
+    cyton_bci_event_mod.addImport("bci_event", bci_event_mod);
+    const cyton_bci_event_tests = b.addTest(.{ .root_module = cyton_bci_event_mod });
+    const run_cyton_bci_event_tests = b.addRunArtifact(cyton_bci_event_tests);
+    test_step.dependOn(&run_cyton_bci_event_tests.step);
+    test_bci_step.dependOn(&run_cyton_bci_event_tests.step);
+
+    const test_cyton_bci_event_step = b.step("test-cyton-bci-event", "Run Cyton measured impedance event projection tests");
+    test_cyton_bci_event_step.dependOn(&run_cyton_bci_event_tests.step);
+
+    const cortical_source_mod = b.addModule("cortical_source", .{
+        .root_source_file = b.path("src/cortical_source.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const cortical_source_tests = b.addTest(.{ .root_module = cortical_source_mod });
+    const run_cortical_source_tests = b.addRunArtifact(cortical_source_tests);
+    test_step.dependOn(&run_cortical_source_tests.step);
+    test_bci_step.dependOn(&run_cortical_source_tests.step);
+
+    const test_cortical_source_step = b.step("test-cortical-source", "Run cortical source prior tests");
+    test_cortical_source_step.dependOn(&run_cortical_source_tests.step);
+
+    const anesthesia_eeg_prior_mod = b.addModule("anesthesia_eeg_prior", .{
+        .root_source_file = b.path("src/anesthesia_eeg_prior.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    anesthesia_eeg_prior_mod.addImport("cortical_source", cortical_source_mod);
+    const anesthesia_eeg_prior_tests = b.addTest(.{ .root_module = anesthesia_eeg_prior_mod });
+    const run_anesthesia_eeg_prior_tests = b.addRunArtifact(anesthesia_eeg_prior_tests);
+    test_step.dependOn(&run_anesthesia_eeg_prior_tests.step);
+    test_bci_step.dependOn(&run_anesthesia_eeg_prior_tests.step);
+
+    const test_anesthesia_eeg_prior_step = b.step("test-anesthesia-eeg-prior", "Run anesthesia EEG source prior tests");
+    test_anesthesia_eeg_prior_step.dependOn(&run_anesthesia_eeg_prior_tests.step);
+
     // ========================================
     // Ensemble Reservoir Computing (ERC)
     // ========================================
@@ -3151,7 +3398,7 @@ pub fn build(b: *std.Build) void {
     // DSI-24 Parser (Wearable Sensing 24ch dry EEG)
     // ========================================
 
-    _ = b.addModule("dsi24_parser", .{
+    const dsi24_mod = b.addModule("dsi24_parser", .{
         .root_source_file = b.path("src/dsi24_parser.zig"),
         .target = target,
         .optimize = optimize,
@@ -3166,6 +3413,21 @@ pub fn build(b: *std.Build) void {
     const run_dsi24_tests = b.addRunArtifact(dsi24_tests);
     // GATED zig-0.16: test_step.dependOn(&run_dsi24_tests.step);
     test_bci_step.dependOn(&run_dsi24_tests.step);
+
+    const dsi24_bci_event_mod = b.addModule("dsi24_bci_event", .{
+        .root_source_file = b.path("src/dsi24_bci_event.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    dsi24_bci_event_mod.addImport("dsi24_parser", dsi24_mod);
+    dsi24_bci_event_mod.addImport("bci_event", bci_event_mod);
+    const dsi24_bci_event_tests = b.addTest(.{ .root_module = dsi24_bci_event_mod });
+    const run_dsi24_bci_event_tests = b.addRunArtifact(dsi24_bci_event_tests);
+    test_step.dependOn(&run_dsi24_bci_event_tests.step);
+    test_bci_step.dependOn(&run_dsi24_bci_event_tests.step);
+
+    const test_dsi24_bci_event_step = b.step("test-dsi24-bci-event", "Run DSI-24 impedance event projection tests");
+    test_dsi24_bci_event_step.dependOn(&run_dsi24_bci_event_tests.step);
 
     // ========================================
     // fNIRS Processor (Modified Beer-Lambert Law)
@@ -3971,4 +4233,64 @@ pub fn build(b: *std.Build) void {
 
     test_step.dependOn(&run_self_play_color_tests.step); // self-play color curriculum
     test_step.dependOn(&run_set_game_tests.step); // SET card game
+
+    // ========================================================================
+    // Fuzz exports shared library (libzig_fuzz) for Julia parallel tempering
+    // ========================================================================
+
+    const fuzz_mod = b.createModule(.{
+        .root_source_file = b.path("src/fuzz_exports.zig"),
+        .target = target,
+        .optimize = .ReleaseFast,
+    });
+
+    const fuzz_lib = b.addLibrary(.{
+        .linkage = .dynamic,
+        .name = "zig_fuzz",
+        .root_module = fuzz_mod,
+    });
+    const fuzz_lib_install = b.addInstallArtifact(fuzz_lib, .{});
+    const fuzz_lib_step = b.step("fuzz-lib", "Build libzig_fuzz shared library for Julia FFI");
+    fuzz_lib_step.dependOn(&fuzz_lib_install.step);
+
+    const fuzz_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/fuzz_exports.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const fuzz_tests = b.addTest(.{ .root_module = fuzz_test_mod });
+    const run_fuzz_tests = b.addRunArtifact(fuzz_tests);
+    const fuzz_test_step = b.step("test-fuzz", "Run fuzz export tests");
+    fuzz_test_step.dependOn(&run_fuzz_tests.step);
+    test_step.dependOn(&run_fuzz_tests.step);
+
+    // ========================================================================
+    // Jepsen Vat — Cryptographically-bound distributed systems audit vats
+    // ========================================================================
+
+    const jepsen_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/jepsen_vat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const jepsen_tests = b.addTest(.{ .root_module = jepsen_test_mod });
+    const run_jepsen_tests = b.addRunArtifact(jepsen_tests);
+    const jepsen_test_step = b.step("test-jepsen", "Run Jepsen vat tests");
+    jepsen_test_step.dependOn(&run_jepsen_tests.step);
+    test_step.dependOn(&run_jepsen_tests.step);
+
+    // ========================================================================
+    // Elle Checker — Multi-key transactional dependency graph analysis
+    // ========================================================================
+
+    const elle_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/elle_checker.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const elle_tests = b.addTest(.{ .root_module = elle_test_mod });
+    const run_elle_tests = b.addRunArtifact(elle_tests);
+    const elle_test_step = b.step("test-elle", "Run Elle checker tests");
+    elle_test_step.dependOn(&run_elle_tests.step);
+    test_step.dependOn(&run_elle_tests.step);
 }

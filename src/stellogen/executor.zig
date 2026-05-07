@@ -26,7 +26,7 @@ pub const ExecError = error{
 
 /// Find compatible rays between a state and action star
 /// Returns indices of matching rays if found
-fn findCompatibleRays(state: Star, action: Star) ?struct { state_idx: usize, action_idx: usize } {
+pub fn findCompatibleRays(state: Star, action: Star) ?struct { state_idx: usize, action_idx: usize } {
     for (state.content, 0..) |state_ray, si| {
         for (action.content, 0..) |action_ray, ai| {
             // Check polarity compatibility

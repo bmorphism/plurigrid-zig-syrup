@@ -18,11 +18,10 @@ pub const Polarity = enum(i8) {
     }
 
     pub fn compatible(self: Polarity, other: Polarity) bool {
-        // Two rays interact iff they have opposite polarities
-        // or at least one is neutral
+        // Upstream semantics: Pos↔Neg interact, Null↔Null interact, nothing else
         return (self == .pos and other == .neg) or
             (self == .neg and other == .pos) or
-            self == .null or other == .null;
+            (self == .null and other == .null);
     }
 
     pub fn toGF3(self: Polarity) i8 {
@@ -185,6 +184,12 @@ pub const Expr = union(enum) {
         right: *const Expr,
     },
     use: []const u8, // import file
+    process: []const Expr, // (process c1 c2 ...) — chain execution
+    macro_def: struct {
+        name: []const u8,
+        params: []const []const u8,
+        body: []const Expr,
+    },
     constellation: Constellation,
     star: Star,
 };
@@ -243,12 +248,19 @@ pub fn makeAtom(polarity: Polarity, name: []const u8) Term {
 // ============================================================================
 
 test "polarity compatibility" {
+    // Pos↔Neg interact (opposite polarities)
     try std.testing.expect(Polarity.pos.compatible(.neg));
     try std.testing.expect(Polarity.neg.compatible(.pos));
-    try std.testing.expect(Polarity.null.compatible(.pos));
-    try std.testing.expect(Polarity.null.compatible(.neg));
+    // Null↔Null interact (neutral with neutral)
+    try std.testing.expect(Polarity.null.compatible(.null));
+    // Same polarity does NOT interact
     try std.testing.expect(!Polarity.pos.compatible(.pos));
     try std.testing.expect(!Polarity.neg.compatible(.neg));
+    // Null does NOT interact with Pos or Neg (upstream semantics)
+    try std.testing.expect(!Polarity.null.compatible(.pos));
+    try std.testing.expect(!Polarity.null.compatible(.neg));
+    try std.testing.expect(!Polarity.pos.compatible(.null));
+    try std.testing.expect(!Polarity.neg.compatible(.null));
 }
 
 test "polarity to GF(3)" {

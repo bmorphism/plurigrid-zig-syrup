@@ -17,6 +17,8 @@ pub const TokenKind = enum {
     tilde_eq, // ~=
     eq_eq, // ==
     colon_eq, // :=
+    langle, // <
+    rangle, // >
     quote, // '
 
     // Literals
@@ -184,6 +186,16 @@ pub const Lexer = struct {
             .{ '#', TokenKind.sharp },
             .{ '|', TokenKind.pipe },
         };
+
+        // Angle brackets for stack notation
+        if (c == '<') {
+            _ = self.advance();
+            return .{ .kind = .langle, .text = self.source[start_pos..self.pos], .line = start_line, .column = start_col };
+        }
+        if (c == '>') {
+            _ = self.advance();
+            return .{ .kind = .rangle, .text = self.source[start_pos..self.pos], .line = start_line, .column = start_col };
+        }
 
         inline for (single_char_tokens) |pair| {
             if (c == pair[0]) {

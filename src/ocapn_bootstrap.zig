@@ -238,7 +238,11 @@ pub const GiftTable = struct {
 /// Generate a fresh 32-byte swiss using a cryptographic RNG.
 pub fn freshSwiss() [SWISS_LEN]u8 {
     var out: [SWISS_LEN]u8 = undefined;
-    std.crypto.random.bytes(&out);
+    if (comptime @hasDecl(std.crypto, "random")) {
+        std.crypto.random.bytes(&out);
+    } else {
+        std.c.arc4random_buf(out[0..].ptr, out.len);
+    }
     return out;
 }
 
@@ -248,7 +252,8 @@ pub fn encodeImportObjectAlloc(allocator: Allocator, position: u32) ![]u8 {
     var out = ByteList.init(allocator);
     errdefer out.deinit();
     try out.appendSlice("<18'desc:import-object");
-    try std.fmt.format(out.writer(), "{d}+", .{position});
+    var pos_buf: [32]u8 = undefined;
+    try out.appendSlice(try std.fmt.bufPrint(&pos_buf, "{d}+", .{position}));
     try out.append('>');
     return out.toOwnedSlice();
 }

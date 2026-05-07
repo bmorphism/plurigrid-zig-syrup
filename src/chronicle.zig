@@ -84,7 +84,7 @@ pub const Chronicle = struct {
     next_index: u64 = 0,
 
     pub fn init() Chronicle {
-        return .{ .events = .{} };
+        return .{ .events = .empty };
     }
 
     pub fn deinit(self: *Chronicle, allocator: Allocator) void {

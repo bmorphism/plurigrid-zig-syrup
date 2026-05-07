@@ -136,7 +136,7 @@ pub const ExportTable = struct {
     slots: std.ArrayList(Slot),
 
     pub fn init() ExportTable {
-        return .{ .slots = .{} };
+        return .{ .slots = .empty };
     }
     pub fn deinit(self: *ExportTable, allocator: std.mem.Allocator) void {
         self.slots.deinit(allocator);

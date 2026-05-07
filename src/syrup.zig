@@ -313,12 +313,14 @@ pub const Value = union(enum) {
             },
             .tagged => |t| {
                 t.payload.deinitAll(allocator);
-                const payload_slice: *[1]Value = @ptrCast(@constCast(t.payload));
+                const payload_items: [*]Value = @ptrCast(@alignCast(@constCast(t.payload)));
+                const payload_slice: []Value = payload_items[0..1];
                 allocator.free(payload_slice);
             },
             .@"error" => |e| {
                 e.data.deinitAll(allocator);
-                const data_slice: *[1]Value = @ptrCast(@constCast(e.data));
+                const data_items: [*]Value = @ptrCast(@alignCast(@constCast(e.data)));
+                const data_slice: []Value = data_items[0..1];
                 allocator.free(data_slice);
             },
             .string => |s| allocator.free(s),
@@ -336,7 +338,8 @@ pub const Value = union(enum) {
             .record => |r| {
                 for (r.fields) |f| f.deinitContainers(allocator);
                 allocator.free(r.fields);
-                const label_slice: *[1]Value = @ptrCast(@constCast(r.label));
+                const label_items: [*]Value = @ptrCast(@alignCast(@constCast(r.label)));
+                const label_slice: []Value = label_items[0..1];
                 allocator.free(label_slice);
             },
             .list => |items| {
@@ -355,11 +358,13 @@ pub const Value = union(enum) {
                 allocator.free(entries);
             },
             .tagged => |t| {
-                const payload_slice: *[1]Value = @ptrCast(@constCast(t.payload));
+                const payload_items: [*]Value = @ptrCast(@alignCast(@constCast(t.payload)));
+                const payload_slice: []Value = payload_items[0..1];
                 allocator.free(payload_slice);
             },
             .@"error" => |e| {
-                const data_slice: *[1]Value = @ptrCast(@constCast(e.data));
+                const data_items: [*]Value = @ptrCast(@alignCast(@constCast(e.data)));
+                const data_slice: []Value = data_items[0..1];
                 allocator.free(data_slice);
             },
             else => {},
